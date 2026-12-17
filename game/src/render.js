@@ -1059,3 +1059,333 @@ export function render(c, g) {
   else playFrame(c, g);
   ticker(c, g);
 }
+
+// ---------------------------------------------------------------------------
+// Ornament catalogue (finish pass): named plate motifs the journal, atlas and
+// ticker can draw from. Every motif carries a family, a silhouette hint, a
+// two-tone palette and a spotting note, so a plate can be described, counted
+// and compared without hard-coding strings in the frame painters above.
+// ---------------------------------------------------------------------------
+export const MOTIF_FAMILIES = [
+  'botanical', 'nautical', 'celestial', 'domestic', 'festival', 'workshop',
+];
+export const PLATE_MOTIFS = [
+  { id: 'acorn-pair', family: 'botanical', shape: 'twin acorns on a stem', ink: '#7a4a21', wash: '#d9a45b', note: 'caps face opposite ways' },
+  { id: 'fern-curl', family: 'botanical', shape: 'unfurling fern frond', ink: '#2e5d3a', wash: '#8fbf7a', note: 'tip curls clockwise' },
+  { id: 'poppy-head', family: 'botanical', shape: 'poppy seed head', ink: '#6d5a2e', wash: '#c9b458', note: 'crown has nine points' },
+  { id: 'ivy-trio', family: 'botanical', shape: 'three ivy leaves', ink: '#35543a', wash: '#7fae6d', note: 'middle leaf is darkest' },
+  { id: 'wheat-sheaf', family: 'botanical', shape: 'bound wheat sheaf', ink: '#8a6a24', wash: '#e3c878', note: 'band sits below the grain' },
+  { id: 'mushroom-ring', family: 'botanical', shape: 'ring of small mushrooms', ink: '#8c3b2e', wash: '#e0a184', note: 'tallest cap at north' },
+  { id: 'pine-cone', family: 'botanical', shape: 'open pine cone', ink: '#5d3d22', wash: '#a97c50', note: 'scales widen downward' },
+  { id: 'clover-cross', family: 'botanical', shape: 'four clover leaves', ink: '#2f6b3c', wash: '#93c47d', note: 'one leaf carries a pale vein' },
+  { id: 'anchor-rope', family: 'nautical', shape: 'anchor wrapped in rope', ink: '#33475b', wash: '#8aa5b8', note: 'rope crosses the shank twice' },
+  { id: 'lantern-buoy', family: 'nautical', shape: 'buoy with a lantern top', ink: '#9c3d2e', wash: '#e39a7b', note: 'lamp glass is amber' },
+  { id: 'sail-triangle', family: 'nautical', shape: 'triangular sail and pennant', ink: '#3a5a7c', wash: '#a8c4dc', note: 'pennant points to port' },
+  { id: 'wave-scroll', family: 'nautical', shape: 'curling wave scroll', ink: '#2b5d6e', wash: '#7fb3c4', note: 'foam dots trail left' },
+  { id: 'compass-rose', family: 'nautical', shape: 'eight point compass rose', ink: '#54486e', wash: '#b3a6cc', note: 'north point is longest' },
+  { id: 'shell-fan', family: 'nautical', shape: 'scallop shell fan', ink: '#a05a44', wash: '#e8bfa5', note: 'ribs radiate from the hinge' },
+  { id: 'gull-pair', family: 'nautical', shape: 'two gulls in flight', ink: '#4a5a66', wash: '#c3ced6', note: 'lower gull has tipped wings' },
+  { id: 'harbour-bell', family: 'nautical', shape: 'harbour bell on a post', ink: '#6e5a2e', wash: '#cdb26a', note: 'clapper hangs off centre' },
+  { id: 'crescent-star', family: 'celestial', shape: 'crescent cradling a star', ink: '#4a4470', wash: '#a49cc9', note: 'star sits in the hollow' },
+  { id: 'sun-face', family: 'celestial', shape: 'sun with a calm face', ink: '#9c6a1e', wash: '#f0cd7e', note: 'rays alternate long and short' },
+  { id: 'comet-tail', family: 'celestial', shape: 'comet with a split tail', ink: '#3d4a7a', wash: '#9aa8d4', note: 'tail forks at the end' },
+  { id: 'orbit-rings', family: 'celestial', shape: 'ringed planet and moons', ink: '#5d4a72', wash: '#b8a6cc', note: 'two moons share one orbit' },
+  { id: 'eclipse-disc', family: 'celestial', shape: 'eclipsed disc with corona', ink: '#3a3a52', wash: '#d8c98a', note: 'corona spikes lean east' },
+  { id: 'zodiac-wheel', family: 'celestial', shape: 'wheel of twelve marks', ink: '#6e4a3a', wash: '#ccb09a', note: 'top mark is a triangle' },
+  { id: 'meteor-shower', family: 'celestial', shape: 'five falling meteors', ink: '#44507a', wash: '#aebadd', note: 'brightest meteor leads' },
+  { id: 'aurora-band', family: 'celestial', shape: 'folded aurora ribbon', ink: '#2e6b5e', wash: '#8fd0b8', note: 'ribbon folds three times' },
+  { id: 'teapot-steam', family: 'domestic', shape: 'teapot with steam curls', ink: '#7a3d4a', wash: '#d49aa6', note: 'steam forms a loose S' },
+  { id: 'key-and-ring', family: 'domestic', shape: 'key on a split ring', ink: '#6e642e', wash: '#cdc07a', note: 'bit has two teeth' },
+  { id: 'candle-trio', family: 'domestic', shape: 'three candles of heights', ink: '#8a5a2e', wash: '#ecc98f', note: 'middle flame is tallest' },
+  { id: 'window-box', family: 'domestic', shape: 'window box with blooms', ink: '#5d4a3a', wash: '#c4a88a', note: 'five blooms, two buds' },
+  { id: 'clock-face', family: 'domestic', shape: 'round wall clock', ink: '#4a4a5e', wash: '#c9c9d6', note: 'hands read ten past ten' },
+  { id: 'broom-corner', family: 'domestic', shape: 'broom leaning in a corner', ink: '#7a5a34', wash: '#d4b078', note: 'bristles splay to the right' },
+  { id: 'jam-jar', family: 'domestic', shape: 'jam jar with cloth lid', ink: '#8c2e3d', wash: '#e08a9a', note: 'cloth knot sits left' },
+  { id: 'rocking-chair', family: 'domestic', shape: 'rocking chair silhouette', ink: '#5d4632', wash: '#bfa07e', note: 'runners curve upward' },
+  { id: 'bunting-row', family: 'festival', shape: 'row of triangular bunting', ink: '#9c4a2e', wash: '#e8b07e', note: 'centre flag is striped' },
+  { id: 'paper-lantern', family: 'festival', shape: 'ribbed paper lantern', ink: '#a03d2e', wash: '#f0a88a', note: 'tassel hangs straight' },
+  { id: 'firework-burst', family: 'festival', shape: 'firework burst with trails', ink: '#5d3a72', wash: '#c4a0dc', note: 'twelve trails, one gold' },
+  { id: 'mask-ribbon', family: 'festival', shape: 'carnival mask and ribbons', ink: '#7a2e5d', wash: '#d48ab8', note: 'ribbons cross below' },
+  { id: 'drum-sticks', family: 'festival', shape: 'drum with crossed sticks', ink: '#8a4a2e', wash: '#e0b48a', note: 'sticks cross above the skin' },
+  { id: 'kite-diamond', family: 'festival', shape: 'diamond kite with tail', ink: '#2e6b7a', wash: '#8ac4d4', note: 'tail bows alternate colours' },
+  { id: 'maypole-ribbons', family: 'festival', shape: 'maypole with woven ribbons', ink: '#6b7a2e', wash: '#c4d48a', note: 'ribbons braid downward' },
+  { id: 'confetti-cone', family: 'festival', shape: 'cone spilling confetti', ink: '#9c6a2e', wash: '#f0d08a', note: 'spill leans to the left' },
+  { id: 'gear-pair', family: 'workshop', shape: 'two meshing gears', ink: '#4a4f5e', wash: '#aab0c0', note: 'small gear has eight teeth' },
+  { id: 'hammer-nails', family: 'workshop', shape: 'hammer beside three nails', ink: '#5d4a3a', wash: '#c0aa8a', note: 'nails fan outward' },
+  { id: 'spool-thread', family: 'workshop', shape: 'spool with trailing thread', ink: '#7a3d5d', wash: '#d49ab8', note: 'thread ends in a needle' },
+  { id: 'ruler-pencil', family: 'workshop', shape: 'ruler under a pencil', ink: '#8a6a34', wash: '#e3cc8f', note: 'pencil point faces west' },
+  { id: 'anvil-spark', family: 'workshop', shape: 'anvil with a single spark', ink: '#3d4452', wash: '#9aa4b4', note: 'spark jumps north east' },
+  { id: 'brush-pot', family: 'workshop', shape: 'pot holding three brushes', ink: '#6e4a2e', wash: '#cfa87e', note: 'middle brush is widest' },
+  { id: 'saw-handle', family: 'workshop', shape: 'hand saw with wooden grip', ink: '#7a5a3d', wash: '#d8bc94', note: 'teeth point downward' },
+  { id: 'lantern-oil', family: 'workshop', shape: 'oil lantern with handle', ink: '#6e5a24', wash: '#d8c47a', note: 'flame leans in the glass' },
+];
+export function motifById(id) {
+  for (const motif of PLATE_MOTIFS) {
+    if (motif.id === id) return motif;
+  }
+  return null;
+}
+export function motifsInFamily(family) {
+  const found = [];
+  for (const motif of PLATE_MOTIFS) {
+    if (motif.family === family) found.push(motif);
+  }
+  return found;
+}
+export function motifFamiliesPresent() {
+  const seen = [];
+  for (const motif of PLATE_MOTIFS) {
+    if (!seen.includes(motif.family)) seen.push(motif.family);
+  }
+  return seen;
+}
+export function motifCountByFamily() {
+  const counts = {};
+  for (const family of MOTIF_FAMILIES) counts[family] = 0;
+  for (const motif of PLATE_MOTIFS) counts[motif.family] += 1;
+  return counts;
+}
+export function motifTickerLine() {
+  const counts = motifCountByFamily();
+  const parts = [];
+  for (const family of MOTIF_FAMILIES) {
+    parts.push(counts[family] + ' ' + family);
+  }
+  return PLATE_MOTIFS.length + ' motifs · ' + parts.join(' · ');
+}
+export function motifForPlate(plateIndex, slotIndex) {
+  const total = PLATE_MOTIFS.length;
+  const offset = (plateIndex * 7 + slotIndex * 13) % total;
+  return PLATE_MOTIFS[(offset + total) % total];
+}
+export function motifPairForPlate(plateIndex) {
+  const first = motifForPlate(plateIndex, 0);
+  const second = motifForPlate(plateIndex, 1);
+  return { first, second, sameFamily: first.family === second.family };
+}
+export function describeMotif(motif) {
+  if (!motif) return 'an uncatalogued motif';
+  return motif.shape + ' (' + motif.family + '), ' + motif.note;
+}
+export function motifSwatch(motif) {
+  if (!motif) return { ink: '#444444', wash: '#cccccc' };
+  return { ink: motif.ink, wash: motif.wash };
+}
+export function drawMotifBadge(c, x, y, radius, motif) {
+  const swatch = motifSwatch(motif);
+  c.save();
+  c.beginPath();
+  c.arc(x, y, radius, 0, Math.PI * 2);
+  c.fillStyle = swatch.wash;
+  c.fill();
+  c.lineWidth = Math.max(1, radius * 0.12);
+  c.strokeStyle = swatch.ink;
+  c.stroke();
+  c.beginPath();
+  c.arc(x, y, radius * 0.55, 0, Math.PI * 2);
+  c.strokeStyle = swatch.ink;
+  c.lineWidth = Math.max(1, radius * 0.08);
+  c.stroke();
+  c.beginPath();
+  c.moveTo(x - radius * 0.55, y);
+  c.lineTo(x + radius * 0.55, y);
+  c.moveTo(x, y - radius * 0.55);
+  c.lineTo(x, y + radius * 0.55);
+  c.stroke();
+  c.restore();
+}
+export function drawMotifRow(c, x, y, radius, gap, motifs) {
+  let cursor = x;
+  for (const motif of motifs) {
+    drawMotifBadge(c, cursor, y, radius, motif);
+    cursor += radius * 2 + gap;
+  }
+  return cursor - gap;
+}
+export function motifRowWidth(radius, gap, count) {
+  if (count <= 0) return 0;
+  return count * radius * 2 + (count - 1) * gap;
+}
+export function plateMotifSummary(plateIndex) {
+  const pair = motifPairForPlate(plateIndex);
+  const lines = [];
+  lines.push('Plate ' + (plateIndex + 1) + ' motifs');
+  lines.push('First: ' + describeMotif(pair.first));
+  lines.push('Second: ' + describeMotif(pair.second));
+  lines.push(pair.sameFamily ? 'Both share a family' : 'Families differ');
+  return lines;
+}
+
+// Journal stamp catalogue: one stamp per plate, each with the wording the
+// journal page prints under its impression and the condition that earns it.
+export const JOURNAL_STAMPS = [
+  { plate: 1, title: 'First Pair', wording: 'two plates, one careful eye', earned: 'finish the opening plate' },
+  { plate: 2, title: 'Garden Gate', wording: 'the gate was never quite shut', earned: 'find every garden difference' },
+  { plate: 3, title: 'Harbour Light', wording: 'the lamp changed its mind', earned: 'clear the harbour plate' },
+  { plate: 4, title: 'Market Morning', wording: 'stalls counted twice over', earned: 'clear the market plate' },
+  { plate: 5, title: 'Orchard Rows', wording: 'fruit hiding in plain sight', earned: 'clear the orchard plate' },
+  { plate: 6, title: 'Workshop Bench', wording: 'tools that moved themselves', earned: 'clear the workshop plate' },
+  { plate: 7, title: 'Festival Green', wording: 'bunting with a secret', earned: 'clear the festival plate' },
+  { plate: 8, title: 'Night Sky', wording: 'stars in the wrong places', earned: 'clear the night plate' },
+  { plate: 9, title: 'Kitchen Shelf', wording: 'jars that swapped labels', earned: 'clear the kitchen plate' },
+  { plate: 10, title: 'Library Corner', wording: 'spines out of order', earned: 'clear the library plate' },
+  { plate: 11, title: 'Station Platform', wording: 'the train that nearly left', earned: 'clear the station plate' },
+  { plate: 12, title: 'Final Atlas', wording: 'every plate, twice printed', earned: 'clear the closing plate' },
+];
+export function stampForPlate(plateIndex) {
+  for (const stamp of JOURNAL_STAMPS) {
+    if (stamp.plate === plateIndex + 1) return stamp;
+  }
+  return null;
+}
+export function stampsEarned(clearedPlates) {
+  const earned = [];
+  for (const stamp of JOURNAL_STAMPS) {
+    if (clearedPlates.includes(stamp.plate)) earned.push(stamp);
+  }
+  return earned;
+}
+export function stampProgressLine(clearedPlates) {
+  const earned = stampsEarned(clearedPlates).length;
+  return earned + ' of ' + JOURNAL_STAMPS.length + ' journal stamps';
+}
+// Spotting tiers: how the atlas describes a spotter at each threshold, used
+// by the rival board and the title card so the wording stays consistent.
+export const SPOTTING_TIERS = [
+  { floor: 0, name: 'Casual Glancer', blurb: 'sees the plates, misses the details' },
+  { floor: 12, name: 'Plate Browser', blurb: 'lingers on the busy corners' },
+  { floor: 36, name: 'Detail Hunter', blurb: 'counts flags, jars and stars' },
+  { floor: 72, name: 'Difference Tracker', blurb: 'works a plate row by row' },
+  { floor: 120, name: 'Atlas Keeper', blurb: 'knows every motif by family' },
+  { floor: 180, name: 'Master Spotter', blurb: 'finds the last one first' },
+];
+export function tierForFinds(finds) {
+  let current = SPOTTING_TIERS[0];
+  for (const tier of SPOTTING_TIERS) {
+    if (finds >= tier.floor) current = tier;
+  }
+  return current;
+}
+export function nextTierForFinds(finds) {
+  for (const tier of SPOTTING_TIERS) {
+    if (finds < tier.floor) return tier;
+  }
+  return null;
+}
+export function tierProgressLine(finds) {
+  const current = tierForFinds(finds);
+  const next = nextTierForFinds(finds);
+  if (!next) return current.name + ' — top tier reached';
+  const remaining = next.floor - finds;
+  return current.name + ' · ' + remaining + ' finds to ' + next.name;
+}
+// Difference kinds, described for the checklist so each row can carry a
+// plain-language hint next to its tick box.
+export const DIFFERENCE_KINDS = [
+  { id: 'missing', label: 'Missing', hint: 'present on one plate only' },
+  { id: 'added', label: 'Added', hint: 'an extra detail appears' },
+  { id: 'moved', label: 'Moved', hint: 'same detail, new position' },
+  { id: 'recoloured', label: 'Recoloured', hint: 'the palette quietly shifts' },
+  { id: 'resized', label: 'Resized', hint: 'bigger or smaller than before' },
+  { id: 'flipped', label: 'Flipped', hint: 'mirrored left to right' },
+];
+export function kindById(id) {
+  for (const kind of DIFFERENCE_KINDS) {
+    if (kind.id === id) return kind;
+  }
+  return null;
+}
+export function kindChecklistLine(foundByKind) {
+  const parts = [];
+  for (const kind of DIFFERENCE_KINDS) {
+    const found = foundByKind[kind.id] || 0;
+    parts.push(kind.label + ' ' + found);
+  }
+  return parts.join(' · ');
+}
+// Mode descriptions for the title card and HUD subtitle.
+export const MODE_NOTES = [
+  { id: 'relaxed', label: 'Relaxed', note: 'no clock, hints stay free' },
+  { id: 'timed', label: 'Timed', note: 'beat the plate clock' },
+  { id: 'expert', label: 'Expert', note: 'smaller details, no hints' },
+  { id: 'marathon', label: 'Marathon', note: 'all twelve plates in a row' },
+];
+export function modeNote(id) {
+  for (const mode of MODE_NOTES) {
+    if (mode.id === id) return mode;
+  }
+  return MODE_NOTES[0];
+}
+export function modeTickerLine() {
+  const labels = [];
+  for (const mode of MODE_NOTES) labels.push(mode.label);
+  return MODE_NOTES.length + ' modes · ' + labels.join(' · ');
+}
+// Achievement wording, kept beside the painters that display it.
+export const ACHIEVEMENT_NOTES = [
+  { id: 'first-find', label: 'First Find', note: 'spot a single difference' },
+  { id: 'clean-plate', label: 'Clean Plate', note: 'clear a plate with no misses' },
+  { id: 'swift-eye', label: 'Swift Eye', note: 'clear a plate inside a minute' },
+  { id: 'family-keeper', label: 'Family Keeper', note: 'meet every motif family' },
+  { id: 'stamp-collector', label: 'Stamp Collector', note: 'earn six journal stamps' },
+  { id: 'atlas-complete', label: 'Atlas Complete', note: 'earn all twelve stamps' },
+  { id: 'rival-beater', label: 'Rival Beater', note: 'finish ahead of a rival' },
+  { id: 'marathoner', label: 'Marathoner', note: 'finish a full marathon run' },
+];
+export function achievementNote(id) {
+  for (const note of ACHIEVEMENT_NOTES) {
+    if (note.id === id) return note;
+  }
+  return null;
+}
+export function achievementTickerLine(unlockedIds) {
+  return unlockedIds.length + ' of ' + ACHIEVEMENT_NOTES.length + ' achievements';
+}
+// Rival spotter profiles for the board: name, home plate and a one-line
+// character note, so the board never invents wording at paint time.
+export const RIVAL_PROFILES = [
+  { name: 'Ada', home: 'Harbour Light', note: 'never misses a lantern' },
+  { name: 'Bola', home: 'Market Morning', note: 'counts every stall twice' },
+  { name: 'Chidi', home: 'Orchard Rows', note: 'spots fruit by silhouette' },
+  { name: 'Dara', home: 'Festival Green', note: 'reads bunting like print' },
+  { name: 'Efe', home: 'Night Sky', note: 'charts stars from memory' },
+  { name: 'Funmi', home: 'Library Corner', note: 'knows each spine by colour' },
+];
+export function rivalProfile(name) {
+  for (const rival of RIVAL_PROFILES) {
+    if (rival.name === name) return rival;
+  }
+  return null;
+}
+export function rivalTickerLine() {
+  const names = [];
+  for (const rival of RIVAL_PROFILES) names.push(rival.name);
+  return RIVAL_PROFILES.length + ' rival spotters · ' + names.join(' · ');
+}
+// The full inventory line, assembled from the catalogues above so the
+// ticker, title card and HUD always agree with each other.
+export function inventoryLine(detailsPerPlate, plateCount) {
+  const parts = [];
+  parts.push(plateCount + ' plates');
+  parts.push(detailsPerPlate + ' details printed twice');
+  parts.push(DIFFERENCE_KINDS.length + ' kinds');
+  parts.push(MODE_NOTES.length + ' modes');
+  parts.push(SPOTTING_TIERS.length + ' tiers');
+  parts.push(ACHIEVEMENT_NOTES.length + ' achievements');
+  parts.push(RIVAL_PROFILES.length + ' rival spotters');
+  parts.push(JOURNAL_STAMPS.length + ' journal stamps');
+  parts.push(PLATE_MOTIFS.length + ' motifs');
+  return parts.join(' · ');
+}
+export function catalogueCounts() {
+  return {
+    motifs: PLATE_MOTIFS.length,
+    families: MOTIF_FAMILIES.length,
+    stamps: JOURNAL_STAMPS.length,
+    tiers: SPOTTING_TIERS.length,
+    kinds: DIFFERENCE_KINDS.length,
+    modes: MODE_NOTES.length,
+    achievements: ACHIEVEMENT_NOTES.length,
+    rivals: RIVAL_PROFILES.length,
+  };
+}
