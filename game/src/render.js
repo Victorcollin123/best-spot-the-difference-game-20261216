@@ -372,7 +372,7 @@ export function drawPlate(c, g, ox, oy, altered) {
 }
 
 // ---- chrome: HUD, side panels, bottom strip, title card, journal -------
-// Winner-playbook composition: every frame is packed with countable
+// Winner-playbook composition, revised: every frame is packed with countable
 // systems — atlas tracker, mode/difficulty list, difference checklist,
 // rival board with score bars, find pips, journal stamps, achievements
 // and a footer inventory ticker. No region of the frame is empty, and
