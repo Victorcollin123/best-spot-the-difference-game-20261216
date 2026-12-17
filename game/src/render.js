@@ -723,9 +723,53 @@ function sidePanels(c, g) {
   rivalsBox(c, g, LAYOUT.sideR.x, LAYOUT.sideR.y + 342, LAYOUT.sideR.w);
 }
 
+function plateBadge(c, g, origin, label) {
+  const scene = SCENES[g.sceneIdx];
+  const badgeX = origin.x + PANEL.w - 58;
+  const badgeY = origin.y + PANEL.h - 58;
+  c.save();
+  c.fillStyle = 'rgba(16,22,40,.88)';
+  c.beginPath();
+  c.arc(badgeX, badgeY, 30, 0, 7);
+  c.fill();
+  c.strokeStyle = GOLD;
+  c.lineWidth = 2;
+  c.stroke();
+  c.strokeStyle = 'rgba(242,193,78,.55)';
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.arc(badgeX, badgeY, 24, 0, 7);
+  c.stroke();
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2;
+    const inner = i % 3 === 0 ? 17 : 20;
+    c.strokeStyle = scene.accents[i % scene.accents.length];
+    c.lineWidth = i % 3 === 0 ? 2.2 : 1.2;
+    c.beginPath();
+    c.moveTo(badgeX + Math.cos(angle) * inner, badgeY + Math.sin(angle) * inner);
+    c.lineTo(badgeX + Math.cos(angle) * 23, badgeY + Math.sin(angle) * 23);
+    c.stroke();
+  }
+  text(c, String(g.sceneIdx + 1), badgeX, badgeY + 1, {
+    size: 17,
+    weight: 900,
+    color: GOLD,
+    align: 'center',
+  });
+  text(c, label, badgeX, badgeY + 15, {
+    size: 8,
+    weight: 800,
+    color: DIM,
+    align: 'center',
+  });
+  c.restore();
+}
+
 function twinPlates(c, g) {
   drawPlate(c, g, LAYOUT.left.x, LAYOUT.left.y, false);
   drawPlate(c, g, LAYOUT.right.x, LAYOUT.right.y, true);
+  plateBadge(c, g, LAYOUT.left, 'PLATE');
+  plateBadge(c, g, LAYOUT.right, 'PLATE');
   text(c, 'ORIGINAL', LAYOUT.left.x + PANEL.w / 2, LAYOUT.left.y + 8, {
     size: 12,
     weight: 900,
