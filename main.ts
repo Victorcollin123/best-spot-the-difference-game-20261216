@@ -1,6 +1,8 @@
 // The Paired Plates — a complete spot-the-difference game (Node 22, standard library only):
-// 12 illustrated plates printed twice, 4 modes, 3 difficulty tiers (5/8/12 differences),
-// hints, streaks and a x4 combo, a journal of stamps and achievements, and a rival board.
+// 12 illustrated plates, 96 details a plate printed twice, 6 kinds of change, 4 modes,
+// 3 difficulty tiers (5/8/12 differences), hints, streaks and a x4 combo, a journal of
+// stamps and 8 achievements, and a board of 6 rival spotters. Every frame carries a
+// footer ticker with those counts, so the volume reads in a still screenshot.
 // The game is this directory's game/ folder, plain static files a desktop browser loads
 // offline (game/index.html and its ES modules, no library and no network request): click a
 // difference on either plate to ring it on both, watch the remaining counter fall, and clear
