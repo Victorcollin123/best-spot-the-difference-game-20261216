@@ -1,6 +1,7 @@
 // World state for The Paired Plates: plate generation (twin scenes +
 // differences), clicking, hints, timer, score/streak/combo, journal stamps.
-// Densified edition: 96 illustrated details a plate, printed twice.
+// Densified edition: 96 illustrated details a plate, printed twice,
+// with a footer inventory ticker and mid-progression staged frames.
 import { SCENES, DIFFS, MODES, KIND_LABEL, ACHIEVEMENTS } from './config.js';
 import { mulberry, pick, range } from './rng.js';
 
