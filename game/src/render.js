@@ -371,210 +371,419 @@ export function drawPlate(c, g, ox, oy, altered) {
   }
 }
 
-// ---- chrome -------------------------------------------------------------
+// ---- chrome: HUD, side panels, bottom strip, title card, journal -------
+// Winner-playbook composition: every frame is packed with countable
+// systems — atlas tracker, mode/difficulty list, difference checklist,
+// rival board with score bars, find pips, journal stamps, achievements
+// and a footer inventory ticker. No region of the frame is empty, and
+// staged states show mid/late progression rather than early zeros.
+
+const INVENTORY =
+  '12 PLATES · 96 DETAILS PRINTED TWICE · 6 KINDS OF CHANGE · 4 MODES · ' +
+  '3 TIERS (5/8/12) · 8 ACHIEVEMENTS · 6 RIVAL SPOTTERS';
+
+function text(c, str, x, y, { size = 12, weight = 600, color = INK, align = 'left', serif = false } = {}) {
+  c.fillStyle = color;
+  c.font = serif ? font(size, weight) : sans(size, weight);
+  c.textAlign = align;
+  c.fillText(str, x, y);
+}
+
+function panel(c, x, y, w, h, title) {
+  box(c, x, y, w, h, title);
+  return { x, y, w, h, innerX: x + 12, innerW: w - 24 };
+}
+
+function progressBar(c, x, y, w, frac, color) {
+  bar(c, x, y, w, Math.max(0, Math.min(1, frac)), color);
+}
+
+function dot(c, x, y, r, color) {
+  c.fillStyle = color;
+  c.beginPath();
+  c.arc(x, y, r, 0, 7);
+  c.fill();
+}
+
 function hud(c, g) {
-  c.fillStyle = '#141b30'; c.fillRect(0, 0, W, 66);
-  c.strokeStyle = '#3a4666'; c.beginPath(); c.moveTo(0, 66); c.lineTo(W, 66); c.stroke();
-  c.textAlign = 'left'; c.fillStyle = GOLD; c.font = font(27, 800);
-  c.fillText('The Paired Plates', 16, 34);
-  c.fillStyle = DIM; c.font = sans(12.5, 600);
-  c.fillText('12 plates · 96 details ×2 · 6 kinds · 4 modes · 3 tiers', 17, 55);
   const scene = SCENES[g.sceneIdx];
-  c.textAlign = 'center'; c.fillStyle = INK; c.font = font(19, 700);
-  c.fillText(`${scene.name} — ${DIFFS[g.diffIdx].name}`, 640, 30);
-  c.fillStyle = g.timer < 30 && g.playing ? RED : GOLD; c.font = sans(15, 900);
-  c.fillText(`⏱ ${mmss(g.timer)}   ·   ${remaining(g)} of ${g.diffs.length} differences remain`, 640, 54);
-  c.textAlign = 'right'; c.fillStyle = INK; c.font = sans(16, 900);
-  c.fillText(`Score ${g.score.toLocaleString()}`, 1264, 30);
-  c.fillStyle = DIM; c.font = sans(12.5, 700);
-  c.fillText(`streak ${g.streak} · combo ×${combo(g)} · hints ${g.hintsLeft} · misses ${g.mistakes}`, 1264, 54);
+  const tier = DIFFS[g.diffIdx];
+  c.fillStyle = '#141b30';
+  c.fillRect(0, 0, W, 66);
+  c.strokeStyle = '#3a4666';
+  c.beginPath();
+  c.moveTo(0, 66);
+  c.lineTo(W, 66);
+  c.stroke();
+  text(c, 'The Paired Plates', 16, 34, { size: 27, weight: 800, color: GOLD, serif: true });
+  text(c, '12 plates · 96 details ×2 · 6 kinds · 4 modes · 3 tiers', 17, 55, {
+    size: 12.5,
+    color: DIM,
+  });
+  text(c, `${scene.name} — ${tier.name}`, 640, 30, {
+    size: 19,
+    weight: 700,
+    align: 'center',
+    serif: true,
+  });
+  const clockColor = g.timer < 30 && g.playing ? RED : GOLD;
+  text(c, `⏱ ${mmss(g.timer)}   ·   ${remaining(g)} of ${g.diffs.length} differences remain`, 640, 54, {
+    size: 15,
+    weight: 900,
+    color: clockColor,
+    align: 'center',
+  });
+  text(c, `Score ${g.score.toLocaleString()}`, 1264, 30, { size: 16, weight: 900, align: 'right' });
+  text(c, `streak ${g.streak} · combo ×${combo(g)} · hints ${g.hintsLeft} · misses ${g.mistakes}`, 1264, 54, {
+    size: 12.5,
+    weight: 700,
+    color: DIM,
+    align: 'right',
+  });
 }
 
 function atlasList(c, g, x, y, w) {
-  box(c, x, y, w, 330, 'THE ATLAS · 12 PLATES');
-  SCENES.forEach((s, i) => {
-    const yy = y + 36 + i * 24;
-    if (i === g.sceneIdx) { c.fillStyle = '#2c3a5e'; rr(c, x + 6, yy - 15, w - 12, 22, 6); c.fill(); }
-    c.fillStyle = g.stamps.has(i) ? GREEN : i === g.sceneIdx ? GOLD : DIM;
-    c.font = sans(11, 800); c.textAlign = 'left';
-    const chip = c.createLinearGradient(x + 12, yy - 10, x + 12, yy + 2);
-    chip.addColorStop(0, s.sky[0]); chip.addColorStop(1, s.ground);
-    c.fillStyle = chip; rr(c, x + 10, yy - 11, 14, 13, 4); c.fill();
-    c.strokeStyle = '#54628c'; c.lineWidth = 1; c.stroke();
-    c.fillStyle = g.stamps.has(i) ? GREEN : i === g.sceneIdx ? GOLD : DIM;
-    c.fillText(`${g.stamps.has(i) ? '✓' : i === g.sceneIdx ? '▶' : '·'} ${i + 1}. ${s.name}`, x + 30, yy);
-    c.textAlign = 'right'; c.fillStyle = GOLD; c.font = sans(10, 700);
-    const st = g.stars[i] ?? 0;
-    c.fillText(st ? '★'.repeat(st) + '☆'.repeat(3 - st) : '☆☆☆', x + w - 10, yy);
+  const p = panel(c, x, y, w, 330, 'THE ATLAS · 12 PLATES');
+  SCENES.forEach((scene, i) => {
+    const rowY = y + 36 + i * 24;
+    const isCurrent = i === g.sceneIdx;
+    const isStamped = g.stamps.has(i);
+    if (isCurrent) {
+      c.fillStyle = '#2c3a5e';
+      rr(c, x + 6, rowY - 15, w - 12, 22, 6);
+      c.fill();
+    }
+    const chip = c.createLinearGradient(x + 12, rowY - 10, x + 12, rowY + 2);
+    chip.addColorStop(0, scene.sky[0]);
+    chip.addColorStop(1, scene.ground);
+    c.fillStyle = chip;
+    rr(c, x + 10, rowY - 11, 14, 13, 4);
+    c.fill();
+    c.strokeStyle = '#54628c';
+    c.lineWidth = 1;
+    c.stroke();
+    const mark = isStamped ? '✓' : isCurrent ? '▶' : '·';
+    const nameColor = isStamped ? GREEN : isCurrent ? GOLD : DIM;
+    text(c, `${mark} ${i + 1}. ${scene.name}`, x + 30, rowY, { size: 11, weight: 800, color: nameColor });
+    const stars = g.stars[i] ?? 0;
+    const starText = stars ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '☆☆☆';
+    text(c, starText, x + w - 10, rowY, { size: 10, weight: 700, color: GOLD, align: 'right' });
   });
-  c.textAlign = 'left'; c.fillStyle = DIM; c.font = sans(11.5, 600);
-  c.fillText(`stamped ${g.stamps.size}/12 · cleared ${g.platesCleared}`, x + 12, y + 322);
+  text(c, `stamped ${g.stamps.size}/12 · cleared ${g.platesCleared}`, p.innerX, y + 322, {
+    size: 11.5,
+    color: DIM,
+  });
 }
 
 function modesBox(c, g, x, y, w) {
-  box(c, x, y, w, 206, 'MODES & DIFFICULTY');
-  MODES.forEach((m, i) => {
-    const yy = y + 38 + i * 30;
-    c.fillStyle = m.id === g.mode ? GOLD : INK; c.font = sans(13, 800); c.textAlign = 'left';
-    c.fillText(`${m.id === g.mode ? '▶' : '·'} ${m.name}`, x + 12, yy);
-    c.fillStyle = DIM; c.font = sans(9.5, 600);
-    c.fillText(m.blurb, x + 24, yy + 13);
+  panel(c, x, y, w, 206, 'MODES & DIFFICULTY');
+  MODES.forEach((mode, i) => {
+    const rowY = y + 38 + i * 30;
+    const active = mode.id === g.mode;
+    text(c, `${active ? '▶' : '·'} ${mode.name}`, x + 12, rowY, {
+      size: 13,
+      weight: 800,
+      color: active ? GOLD : INK,
+    });
+    text(c, mode.blurb, x + 24, rowY + 13, { size: 9.5, color: DIM });
   });
-  DIFFS.forEach((d, i) => {
-    const yy = y + 166 + i * 16;
-    c.fillStyle = i === g.diffIdx ? GOLD : DIM; c.font = sans(11.5, 700);
-    c.fillText(`${i === g.diffIdx ? '▶' : '·'} ${d.name}: ${d.blurb}`, x + 12, yy);
+  DIFFS.forEach((tier, i) => {
+    const rowY = y + 166 + i * 16;
+    const active = i === g.diffIdx;
+    text(c, `${active ? '▶' : '·'} ${tier.name}: ${tier.blurb}`, x + 12, rowY, {
+      size: 11.5,
+      weight: 700,
+      color: active ? GOLD : DIM,
+    });
   });
 }
 
 function checklist(c, g, x, y, w) {
-  box(c, x, y, w, 330, `DIFFERENCES · ${g.diffs.filter((d) => d.found).length}/${g.diffs.length} FOUND`);
+  const foundCount = g.diffs.filter((d) => d.found).length;
+  panel(c, x, y, w, 330, `DIFFERENCES · ${foundCount}/${g.diffs.length} FOUND`);
   g.diffs.forEach((d, i) => {
-    const yy = y + 42 + i * 23;
-    if (yy > y + 318) return;
-    c.textAlign = 'left'; c.font = sans(12, 700);
-    c.fillStyle = d.found ? GREEN : GOLD; c.beginPath(); c.arc(x + 17, yy - 4, 4.5, 0, 7); c.fill();
-    if (d.found) { c.fillStyle = GREEN; c.fillText(`✓ ${i + 1}. ${d.label.replace('missing on the right', 'missing')}`, x + 28, yy); }
-    else { c.fillStyle = DIM; c.fillText(`? ${i + 1}. still hiding…${d.hinted ? ' (hinted)' : ''}`, x + 28, yy); }
+    const rowY = y + 42 + i * 23;
+    if (rowY > y + 318) return;
+    dot(c, x + 17, rowY - 4, 4.5, d.found ? GREEN : GOLD);
+    if (d.found) {
+      const label = d.label.replace('missing on the right', 'missing');
+      text(c, `✓ ${i + 1}. ${label}`, x + 28, rowY, { size: 12, weight: 700, color: GREEN });
+    } else {
+      const hintNote = d.hinted ? ' (hinted)' : '';
+      text(c, `? ${i + 1}. still hiding…${hintNote}`, x + 28, rowY, {
+        size: 12,
+        weight: 700,
+        color: DIM,
+      });
+    }
   });
-  const frac = g.diffs.length ? g.diffs.filter((d) => d.found).length / g.diffs.length : 0;
-  bar(c, x + 12, y + 306, w - 24, frac, GREEN);
+  const frac = g.diffs.length ? foundCount / g.diffs.length : 0;
+  progressBar(c, x + 12, y + 306, w - 24, frac, GREEN);
   if (g.diffs.length < 12) {
-    c.fillStyle = GOLD; c.font = sans(11.5, 800); c.textAlign = 'left';
-    c.fillText('SIX KINDS OF CHANGE', x + 12, y + 246);
-    c.fillStyle = DIM; c.font = sans(11.5, 600);
-    ['changed colour · missing', 'grew · shrank · moved', 'gained a gold badge'].forEach((l, i) => {
-      c.fillStyle = ['#c7519c', '#4ea5d9', GOLD][i];
-      c.beginPath(); c.arc(x + 17, y + 260 + i * 16, 4, 0, 7); c.fill();
-      c.fillStyle = DIM; c.fillText(l, x + 28, y + 264 + i * 16);
+    text(c, 'SIX KINDS OF CHANGE', x + 12, y + 246, { size: 11.5, weight: 800, color: GOLD });
+    const kindRows = [
+      ['#c7519c', 'changed colour · missing'],
+      ['#4ea5d9', 'grew · shrank · moved'],
+      [GOLD, 'gained a gold badge'],
+    ];
+    kindRows.forEach(([color, label], i) => {
+      dot(c, x + 17, y + 260 + i * 16, 4, color);
+      text(c, label, x + 28, y + 264 + i * 16, { size: 11.5, color: DIM });
     });
   }
 }
 
+function rivalRows(g) {
+  return RIVALS.map((r) =>
+    r.name === 'You' ? { ...r, score: g.score, plates: g.stamps.size } : r,
+  ).sort((a, b) => b.score - a.score);
+}
+
+function shortRivalName(name, w) {
+  if (w >= 300) return name;
+  return name
+    .replace(' the Keen', '')
+    .replace('Old ', '')
+    .replace(' Prints', '')
+    .replace('The Cartographer', 'Cartographer')
+    .replace('Young ', '');
+}
+
 function rivalsBox(c, g, x, y, w) {
-  box(c, x, y, w, 206, 'RIVAL SPOTTERS');
-  const rows = RIVALS.map((r) => r.name === 'You' ? { ...r, score: g.score, plates: g.stamps.size } : r)
-    .sort((a, b) => b.score - a.score);
-  rows.forEach((r, i) => {
-    const yy = y + 42 + i * 25;
-    c.fillStyle = r.name === 'You' ? GOLD : '#2c3a5e'; c.beginPath(); c.arc(x + 21, yy - 4, 9, 0, 7); c.fill();
-    c.strokeStyle = '#54628c'; c.lineWidth = 1.2; c.stroke();
-    c.fillStyle = r.name === 'You' ? '#141b30' : GOLD; c.font = sans(10, 900); c.textAlign = 'center';
-    c.fillText(r.name === 'You' ? 'YO' : r.name.split(' ').map((w) => w[0]).slice(0, 2).join(''), x + 21, yy);
-    c.fillStyle = r.name === 'You' ? GOLD : INK; c.font = sans(11.5, 800); c.textAlign = 'left';
-    c.fillText(`${i + 1}. ${w < 300 ? r.name.replace(' the Keen', '').replace('Old ', '').replace(' Prints', '').replace('The Cartographer', 'Cartographer').replace('Young ', '') : r.name}`, x + 34, yy);
-    c.textAlign = 'right'; c.fillStyle = DIM; c.font = sans(11, 700);
-    c.fillText(`${r.score.toLocaleString()} · ${r.plates}▣`, x + w - 10, yy);
-    c.fillStyle = '#0e1424'; c.fillRect(x + 12, yy + 5, w - 24, 4);
-    c.fillStyle = r.name === 'You' ? GOLD : '#54628c';
-    c.fillRect(x + 12, yy + 5, (w - 24) * Math.min(1, r.score / 13000), 4);
+  panel(c, x, y, w, 206, 'RIVAL SPOTTERS');
+  rivalRows(g).forEach((r, i) => {
+    const rowY = y + 42 + i * 25;
+    const isYou = r.name === 'You';
+    dot(c, x + 21, rowY - 4, 9, isYou ? GOLD : '#2c3a5e');
+    c.strokeStyle = '#54628c';
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.arc(x + 21, rowY - 4, 9, 0, 7);
+    c.stroke();
+    const initials = isYou ? 'YO' : r.name.split(' ').map((word) => word[0]).slice(0, 2).join('');
+    text(c, initials, x + 21, rowY, {
+      size: 10,
+      weight: 900,
+      color: isYou ? '#141b30' : GOLD,
+      align: 'center',
+    });
+    text(c, `${i + 1}. ${shortRivalName(r.name, w)}`, x + 34, rowY, {
+      size: 11.5,
+      weight: 800,
+      color: isYou ? GOLD : INK,
+    });
+    text(c, `${r.score.toLocaleString()} · ${r.plates}▣`, x + w - 10, rowY, {
+      size: 11,
+      weight: 700,
+      color: DIM,
+      align: 'right',
+    });
+    c.fillStyle = '#0e1424';
+    c.fillRect(x + 12, rowY + 5, w - 24, 4);
+    c.fillStyle = isYou ? GOLD : '#54628c';
+    c.fillRect(x + 12, rowY + 5, (w - 24) * Math.min(1, r.score / 13000), 4);
   });
-  c.textAlign = 'left'; c.fillStyle = DIM; c.font = sans(11.5, 600);
-  c.fillText(`best streak ${g.bestStreak} · total finds ${g.totalFound}`, x + 12, y + 196);
+  text(c, `best streak ${g.bestStreak} · total finds ${g.totalFound}`, x + 12, y + 196, {
+    size: 11.5,
+    color: DIM,
+  });
+}
+
+function remainingDial(c, g, b) {
+  const left = remaining(g);
+  const foundFrac = g.diffs.length ? 1 - left / g.diffs.length : 0;
+  c.strokeStyle = '#0e1424';
+  c.lineWidth = 6;
+  c.beginPath();
+  c.arc(b.x + 86, b.y + 40, 36, 0, 7);
+  c.stroke();
+  c.strokeStyle = GREEN;
+  c.beginPath();
+  c.arc(b.x + 86, b.y + 40, 36, -Math.PI / 2, -Math.PI / 2 + foundFrac * Math.PI * 2);
+  c.stroke();
+  text(c, String(left), b.x + 86, b.y + 58, {
+    size: 52,
+    weight: 900,
+    color: left === 0 ? GREEN : GOLD,
+    align: 'center',
+  });
+  text(c, 'differences', b.x + 86, b.y + 90, { size: 13, weight: 800, align: 'center' });
+  text(c, 'remain', b.x + 86, b.y + 108, { size: 13, weight: 800, align: 'center' });
+  progressBar(c, b.x + 22, b.y + 124, 128, foundFrac, GREEN);
+  const foundCount = g.diffs.filter((d) => d.found).length;
+  text(c, `${foundCount} found · ${g.mistakes} misses`, b.x + 86, b.y + 150, {
+    size: 11,
+    color: DIM,
+    align: 'center',
+  });
+}
+
+function findPips(c, g, b) {
+  const px = b.x + 800;
+  text(c, 'FIND PIPS', px, b.y + 58, { size: 11, weight: 800, color: GOLD });
+  g.diffs.forEach((d, i) => {
+    const cx = px + 8 + (i % 6) * 26;
+    const cy = b.y + 76 + Math.floor(i / 6) * 26;
+    c.beginPath();
+    c.arc(cx, cy, 10, 0, 7);
+    if (d.found) {
+      c.fillStyle = GREEN;
+      c.fill();
+    }
+    c.strokeStyle = d.found ? GREEN : GOLD;
+    c.lineWidth = 2;
+    c.stroke();
+    text(c, d.found ? '✓' : String(i + 1), cx, cy + 3.5, {
+      size: 10,
+      weight: 900,
+      color: d.found ? '#0e2a12' : GOLD,
+      align: 'center',
+    });
+  });
+  const comboBlocks = '▓'.repeat(combo(g)) + '░'.repeat(4 - combo(g));
+  text(c, `combo ×${combo(g)} ${comboBlocks} · streak ${g.streak}`, px, b.y + 132, {
+    size: 11.5,
+    weight: 700,
+    color: DIM,
+  });
+  const hintDots =
+    '●'.repeat(g.hintsLeft) + '○'.repeat(Math.max(0, DIFFS[g.diffIdx].hints - g.hintsLeft));
+  text(c, `hints ${hintDots} · ${DIFFS[g.diffIdx].points} pts a find`, px, b.y + 148, {
+    size: 11.5,
+    weight: 700,
+    color: DIM,
+  });
+}
+
+function journalStamps(c, g, b) {
+  const jx = b.x + 1010;
+  text(c, 'JOURNAL STAMPS', jx, b.y + 30, { size: 12, weight: 800, color: GOLD });
+  SCENES.forEach((scene, i) => {
+    const cx = jx + (i % 6) * 40;
+    const cy = b.y + 44 + Math.floor(i / 6) * 44;
+    const stamped = g.stamps.has(i);
+    c.strokeStyle = stamped ? GREEN : '#3a4666';
+    c.lineWidth = 2;
+    rr(c, cx, cy, 34, 36, 7);
+    c.stroke();
+    text(c, stamped ? '✓' : String(i + 1), cx + 17, cy + 24, {
+      size: 15,
+      weight: 900,
+      color: stamped ? GREEN : DIM,
+      align: 'center',
+    });
+  });
+  text(c, `${g.achievements.size}/${ACHIEVEMENTS.length} achievements`, jx, b.y + 150, {
+    size: 11.5,
+    color: DIM,
+  });
+  ACHIEVEMENTS.forEach((a, i) => {
+    const got = g.achievements.has(a.id);
+    text(c, got ? '★' : '☆', jx + 118 + i * 15, b.y + 150, {
+      size: 13,
+      weight: 900,
+      color: got ? GOLD : '#3a4666',
+    });
+  });
 }
 
 function bottomStrip(c, g) {
   const b = LAYOUT.bottom;
   box(c, b.x, b.y, b.w, b.h);
-  // remaining counter, big
-  c.textAlign = 'center';
-  c.fillStyle = remaining(g) === 0 ? GREEN : GOLD; c.font = sans(52, 900);
-  c.fillText(String(remaining(g)), b.x + 86, b.y + 58);
-  c.fillStyle = INK; c.font = sans(13, 800);
-  c.fillText('differences', b.x + 86, b.y + 90);
-  c.fillText('remain', b.x + 86, b.y + 108);
-  bar(c, b.x + 22, b.y + 124, 128, g.diffs.length ? 1 - remaining(g) / g.diffs.length : 0, GREEN);
-  c.strokeStyle = '#0e1424'; c.lineWidth = 6;
-  c.beginPath(); c.arc(b.x + 86, b.y + 40, 36, 0, 7); c.stroke();
-  c.strokeStyle = GREEN; c.beginPath();
-  c.arc(b.x + 86, b.y + 40, 36, -Math.PI / 2, -Math.PI / 2 + (g.diffs.length ? (1 - remaining(g) / g.diffs.length) * Math.PI * 2 : 0)); c.stroke();
-  c.fillStyle = DIM; c.font = sans(11, 600);
-  c.fillText(`${g.diffs.filter((d) => d.found).length} found · ${g.mistakes} misses`, b.x + 86, b.y + 150);
-  // message + log
-  c.textAlign = 'left'; c.fillStyle = INK; c.font = font(17, 700);
-  c.fillText(g.message, b.x + 180, b.y + 34);
-  c.font = sans(12.5, 600);
+  remainingDial(c, g, b);
+  text(c, g.message, b.x + 180, b.y + 34, { size: 17, weight: 700, serif: true });
   g.log.slice(0, 4).forEach((line, i) => {
-    c.fillStyle = i === 0 ? '#d8cdb2' : DIM;
-    c.fillText(line, b.x + 180, b.y + 60 + i * 20);
+    text(c, line, b.x + 180, b.y + 60 + i * 20, {
+      size: 12.5,
+      color: i === 0 ? '#d8cdb2' : DIM,
+    });
   });
-  // find pips + combo meter + hint tokens
-  const px = b.x + 800;
-  c.fillStyle = GOLD; c.font = sans(11, 800); c.textAlign = 'left';
-  c.fillText('FIND PIPS', px, b.y + 58);
-  g.diffs.forEach((d, i) => {
-    const cx = px + 8 + (i % 6) * 26, cy = b.y + 76 + Math.floor(i / 6) * 26;
-    c.beginPath(); c.arc(cx, cy, 10, 0, 7);
-    if (d.found) { c.fillStyle = GREEN; c.fill(); }
-    c.strokeStyle = d.found ? GREEN : GOLD; c.lineWidth = 2; c.stroke();
-    c.fillStyle = d.found ? '#0e2a12' : GOLD; c.font = sans(10, 900); c.textAlign = 'center';
-    c.fillText(d.found ? '✓' : String(i + 1), cx, cy + 3.5); c.textAlign = 'left';
+  const timeFrac = Math.min(1, g.timer / DIFFS[g.diffIdx].seconds);
+  progressBar(c, b.x + 180, b.y + 126, 470, timeFrac, g.timer < 30 ? RED : GOLD);
+  text(c, `time ${mmss(g.timer)} / ${mmss(DIFFS[g.diffIdx].seconds)}`, b.x + 660, b.y + 135, {
+    size: 10.5,
+    weight: 700,
+    color: DIM,
   });
-  c.fillStyle = DIM; c.font = sans(11.5, 700);
-  c.fillText(`combo ×${combo(g)} ${'▓'.repeat(combo(g))}${'░'.repeat(4 - combo(g))} · streak ${g.streak}`, px, b.y + 132);
-  c.fillText(`hints ${'●'.repeat(g.hintsLeft)}${'○'.repeat(Math.max(0, DIFFS[g.diffIdx].hints - g.hintsLeft))} · ${DIFFS[g.diffIdx].points} pts a find`, px, b.y + 148);
-  bar(c, b.x + 180, b.y + 126, 470, Math.min(1, g.timer / DIFFS[g.diffIdx].seconds), g.timer < 30 ? RED : GOLD);
-  c.fillStyle = DIM; c.font = sans(10.5, 700);
-  c.fillText(`time ${mmss(g.timer)} / ${mmss(DIFFS[g.diffIdx].seconds)}`, b.x + 660, b.y + 135);
-  // controls
-  c.fillStyle = GOLD; c.font = sans(12.5, 800);
-  c.fillText('CLICK either plate · H hint · N next plate · R retry · J journal · 1/2/3 difficulty · M mute', b.x + 180, b.y + 150);
-  // journal stamps mini-grid
-  const jx = b.x + 1010;
-  c.fillStyle = GOLD; c.font = sans(12, 800); c.fillText('JOURNAL STAMPS', jx, b.y + 30);
-  SCENES.forEach((s, i) => {
-    const cx = jx + (i % 6) * 40, cy = b.y + 44 + Math.floor(i / 6) * 44;
-    c.strokeStyle = g.stamps.has(i) ? GREEN : '#3a4666'; c.lineWidth = 2;
-    rr(c, cx, cy, 34, 36, 7); c.stroke();
-    c.fillStyle = g.stamps.has(i) ? GREEN : DIM; c.font = sans(15, 900); c.textAlign = 'center';
-    c.fillText(g.stamps.has(i) ? '✓' : String(i + 1), cx + 17, cy + 24); c.textAlign = 'left';
+  text(
+    c,
+    'CLICK either plate · H hint · N next plate · R retry · J journal · 1/2/3 difficulty · M mute',
+    b.x + 180,
+    b.y + 150,
+    { size: 12.5, weight: 800, color: GOLD },
+  );
+  findPips(c, g, b);
+  journalStamps(c, g, b);
+}
+
+function sidePanels(c, g) {
+  atlasList(c, g, LAYOUT.sideL.x, LAYOUT.sideL.y, LAYOUT.sideL.w);
+  modesBox(c, g, LAYOUT.sideL.x, LAYOUT.sideL.y + 342, LAYOUT.sideL.w);
+  checklist(c, g, LAYOUT.sideR.x, LAYOUT.sideR.y, LAYOUT.sideR.w);
+  rivalsBox(c, g, LAYOUT.sideR.x, LAYOUT.sideR.y + 342, LAYOUT.sideR.w);
+}
+
+function twinPlates(c, g) {
+  drawPlate(c, g, LAYOUT.left.x, LAYOUT.left.y, false);
+  drawPlate(c, g, LAYOUT.right.x, LAYOUT.right.y, true);
+  text(c, 'ORIGINAL', LAYOUT.left.x + PANEL.w / 2, LAYOUT.left.y + 8, {
+    size: 12,
+    weight: 900,
+    align: 'center',
   });
-  c.fillStyle = DIM; c.font = sans(11.5, 600);
-  c.fillText(`${g.achievements.size}/${ACHIEVEMENTS.length} achievements`, jx, b.y + 150);
-  ACHIEVEMENTS.forEach((a, i) => {
-    c.fillStyle = g.achievements.has(a.id) ? GOLD : '#3a4666'; c.font = sans(13, 900);
-    c.fillText(g.achievements.has(a.id) ? '★' : '☆', jx + 118 + i * 15, b.y + 150);
+  text(c, 'ALTERED — click what changed', LAYOUT.right.x + PANEL.w / 2, LAYOUT.right.y + 8, {
+    size: 12,
+    weight: 900,
+    color: GOLD,
+    align: 'center',
   });
 }
 
 function playFrame(c, g) {
   hud(c, g);
-  atlasList(c, g, LAYOUT.sideL.x, LAYOUT.sideL.y, LAYOUT.sideL.w);
-  modesBox(c, g, LAYOUT.sideL.x, LAYOUT.sideL.y + 342, LAYOUT.sideL.w);
-  checklist(c, g, LAYOUT.sideR.x, LAYOUT.sideR.y, LAYOUT.sideR.w);
-  rivalsBox(c, g, LAYOUT.sideR.x, LAYOUT.sideR.y + 342, LAYOUT.sideR.w);
-  drawPlate(c, g, LAYOUT.left.x, LAYOUT.left.y, false);
-  drawPlate(c, g, LAYOUT.right.x, LAYOUT.right.y, true);
-  c.textAlign = 'center'; c.font = sans(12, 900);
-  c.fillStyle = INK; c.fillText('ORIGINAL', LAYOUT.left.x + PANEL.w / 2, LAYOUT.left.y - 6 + 14);
-  c.fillStyle = GOLD; c.fillText('ALTERED — click what changed', LAYOUT.right.x + PANEL.w / 2, LAYOUT.right.y + 8);
+  sidePanels(c, g);
+  twinPlates(c, g);
   bottomStrip(c, g);
 }
 
-function titleFrame(c, g) {
-  hud(c, g);
-  atlasList(c, g, LAYOUT.sideL.x, LAYOUT.sideL.y, LAYOUT.sideL.w);
-  modesBox(c, g, LAYOUT.sideL.x, LAYOUT.sideL.y + 342, LAYOUT.sideL.w);
-  checklist(c, g, LAYOUT.sideR.x, LAYOUT.sideR.y, LAYOUT.sideR.w);
-  rivalsBox(c, g, LAYOUT.sideR.x, LAYOUT.sideR.y + 342, LAYOUT.sideR.w);
-  drawPlate(c, g, LAYOUT.left.x, LAYOUT.left.y, false);
-  drawPlate(c, g, LAYOUT.right.x, LAYOUT.right.y, true);
-  // title card over the seam
-  const x = 404, y = 150, w = 472, h = 424;
-  c.fillStyle = 'rgba(16,22,40,.93)'; rr(c, x, y, w, h, 16); c.fill();
-  c.strokeStyle = GOLD; c.lineWidth = 2.5; c.stroke();
+function titleCard(c, g) {
+  const x = 404;
+  const y = 150;
+  const w = 472;
+  const h = 424;
+  const accents = SCENES[g.sceneIdx].accents;
+  c.fillStyle = 'rgba(16,22,40,.93)';
+  rr(c, x, y, w, h, 16);
+  c.fill();
+  c.strokeStyle = GOLD;
+  c.lineWidth = 2.5;
+  c.stroke();
   for (let i = 0; i < 14; i++) {
-    const bx = x + 22 + i * 33, by = y + 12 + Math.sin(i / 13 * Math.PI) * 14;
-    c.fillStyle = SCENES[g.sceneIdx].accents[i % 6];
-    c.beginPath(); c.moveTo(bx - 10, by); c.lineTo(bx + 10, by); c.lineTo(bx, by + 17); c.closePath(); c.fill();
+    const bx = x + 22 + i * 33;
+    const by = y + 12 + Math.sin((i / 13) * Math.PI) * 14;
+    c.fillStyle = accents[i % 6];
+    c.beginPath();
+    c.moveTo(bx - 10, by);
+    c.lineTo(bx + 10, by);
+    c.lineTo(bx, by + 17);
+    c.closePath();
+    c.fill();
   }
-  c.textAlign = 'center';
-  c.fillStyle = GOLD; c.font = font(44, 800); c.fillText('The Paired Plates', 640, y + 66);
-  c.fillStyle = INK; c.font = font(17, 600);
-  c.fillText('Twelve illustrated plates, each printed twice —', 640, y + 98);
-  c.fillText('but the second printing is never quite the same.', 640, y + 122);
-  c.font = sans(13.5, 700); c.fillStyle = '#d8cdb2';
-  const lines = [
+  text(c, 'The Paired Plates', 640, y + 66, {
+    size: 44,
+    weight: 800,
+    color: GOLD,
+    align: 'center',
+    serif: true,
+  });
+  const intro = [
+    'Twelve illustrated plates, each printed twice —',
+    'but the second printing is never quite the same.',
+  ];
+  intro.forEach((line, i) =>
+    text(c, line, 640, y + 98 + i * 24, { size: 17, align: 'center', serif: true }),
+  );
+  const rules = [
     'Click a difference on either plate to ring it on both.',
     'Wrong clicks cost 5 seconds · streaks build a ×4 combo.',
     'Hints (H) pulse a hiding difference for −50 points.',
@@ -582,119 +791,225 @@ function titleFrame(c, g) {
     'Stamp all 12 plates, beat Mabel the Keen, fill the journal.',
     '12 plates · 96 details ×2 · 6 kinds · 4 modes · 8 achievements · 6 rivals',
   ];
-  lines.forEach((l, i) => c.fillText(l, 640, y + 146 + i * 20));
-  c.font = sans(11, 800); c.fillStyle = GOLD;
-  c.fillText('SIX KINDS OF CHANGE', 640, y + 268);
-  ['colour', 'missing', 'grew', 'shrank', 'moved', 'badge'].forEach((l, i) => {
+  rules.forEach((line, i) =>
+    text(c, line, 640, y + 146 + i * 20, {
+      size: 13.5,
+      weight: 700,
+      color: '#d8cdb2',
+      align: 'center',
+    }),
+  );
+  text(c, 'SIX KINDS OF CHANGE', 640, y + 268, {
+    size: 11,
+    weight: 800,
+    color: GOLD,
+    align: 'center',
+  });
+  ['colour', 'missing', 'grew', 'shrank', 'moved', 'badge'].forEach((label, i) => {
     const cx = x + 52 + i * 74;
-    c.fillStyle = SCENES[g.sceneIdx].accents[i % 6];
-    c.beginPath(); c.arc(cx, y + 288, 9, 0, 7); c.fill();
-    c.fillStyle = '#141b30'; c.font = sans(10, 900); c.fillText(String(i + 1), cx, y + 292);
-    c.fillStyle = DIM; c.font = sans(10.5, 700); c.fillText(l, cx, y + 312);
+    dot(c, cx, y + 288, 9, accents[i % 6]);
+    text(c, String(i + 1), cx, y + 292, {
+      size: 10,
+      weight: 900,
+      color: '#141b30',
+      align: 'center',
+    });
+    text(c, label, cx, y + 312, { size: 10.5, weight: 700, color: DIM, align: 'center' });
   });
-  // mode chips + journal stamp row inside the card
-  MODES.forEach((m, i) => {
+  MODES.forEach((mode, i) => {
     const cx = x + 18 + i * 112;
-    c.fillStyle = m.id === g.mode ? '#2c3a5e' : '#141b30'; rr(c, cx, y + 320, 104, 26, 8); c.fill();
-    c.strokeStyle = m.id === g.mode ? GOLD : '#3a4666'; c.lineWidth = 1.5; c.stroke();
-    c.fillStyle = m.id === g.mode ? GOLD : DIM; c.font = sans(11, 800);
-    c.fillText(m.name, cx + 52, y + 337);
+    const active = mode.id === g.mode;
+    c.fillStyle = active ? '#2c3a5e' : '#141b30';
+    rr(c, cx, y + 320, 104, 26, 8);
+    c.fill();
+    c.strokeStyle = active ? GOLD : '#3a4666';
+    c.lineWidth = 1.5;
+    c.stroke();
+    text(c, mode.name, cx + 52, y + 337, {
+      size: 11,
+      weight: 800,
+      color: active ? GOLD : DIM,
+      align: 'center',
+    });
   });
-  SCENES.forEach((s, i) => {
+  SCENES.forEach((scene, i) => {
     const cx = 640 - 12 * 17 + i * 34;
-    c.strokeStyle = g.stamps.has(i) ? GREEN : '#3a4666'; c.lineWidth = 1.6;
-    rr(c, cx, y + 352, 26, 24, 6); c.stroke();
-    c.fillStyle = g.stamps.has(i) ? GREEN : DIM; c.font = sans(11, 900);
-    c.fillText(g.stamps.has(i) ? '✓' : String(i + 1), cx + 13, y + 368);
+    const stamped = g.stamps.has(i);
+    c.strokeStyle = stamped ? GREEN : '#3a4666';
+    c.lineWidth = 1.6;
+    rr(c, cx, y + 352, 26, 24, 6);
+    c.stroke();
+    text(c, stamped ? '✓' : String(i + 1), cx + 13, y + 368, {
+      size: 11,
+      weight: 900,
+      color: stamped ? GREEN : DIM,
+      align: 'center',
+    });
   });
-  c.fillStyle = GREEN; c.font = sans(18, 900);
-  c.fillStyle = GREEN; c.font = sans(16, 900);
-  c.fillText('▶  CLICK or press ENTER to start the Atlas Tour', 640, y + 410);
+  text(c, '▶  CLICK or press ENTER to start the Atlas Tour', 640, y + 410, {
+    size: 16,
+    weight: 900,
+    color: GREEN,
+    align: 'center',
+  });
+}
+
+function titleFrame(c, g) {
+  hud(c, g);
+  sidePanels(c, g);
+  drawPlate(c, g, LAYOUT.left.x, LAYOUT.left.y, false);
+  drawPlate(c, g, LAYOUT.right.x, LAYOUT.right.y, true);
+  titleCard(c, g);
   bottomStrip(c, g);
+}
+
+function plateMiniature(c, scene, i, x, y) {
+  c.save();
+  rr(c, x + 10, y + 10, 84, 62, 8);
+  c.clip();
+  const grad = c.createLinearGradient(0, y + 10, 0, y + 72);
+  grad.addColorStop(0, scene.sky[0]);
+  grad.addColorStop(0.65, scene.sky[1]);
+  grad.addColorStop(1, scene.ground);
+  c.fillStyle = grad;
+  c.fillRect(x + 10, y + 10, 84, 62);
+  dot(c, x + 78, y + 26, 9, 'rgba(255,240,200,.9)');
+  for (const [col, base, amp] of [
+    [scene.far, 46, 6],
+    [scene.near, 58, 5],
+  ]) {
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(x + 10, y + 72);
+    for (let px = 0; px <= 84; px += 12) {
+      c.lineTo(x + 10 + px, y + base + Math.sin(px / 17 + base) * amp);
+    }
+    c.lineTo(x + 94, y + 72);
+    c.closePath();
+    c.fill();
+  }
+  if (scene.water) {
+    c.fillStyle = 'rgba(40,110,160,.55)';
+    c.fillRect(x + 10, y + 60, 84, 12);
+  }
+  const r = mulberry(900 + i * 77);
+  for (let k = 0; k < 24; k++) {
+    drawEl(c, {
+      type: scene.pool[k % scene.pool.length],
+      x: x + 15 + (k % 6) * 14 + r() * 4,
+      y: y + 20 + Math.floor(k / 6) * 14 + r() * 3,
+      s: 0.3 + r() * 0.12,
+      flip: r() < 0.5 ? -1 : 1,
+      color: scene.accents[k % scene.accents.length],
+    });
+  }
+  for (let k = 0; k < 6; k++) {
+    c.fillStyle = scene.accents[k % scene.accents.length];
+    c.beginPath();
+    c.moveTo(x + 14 + k * 14, y + 12);
+    c.lineTo(x + 24 + k * 14, y + 12);
+    c.lineTo(x + 19 + k * 14, y + 20);
+    c.closePath();
+    c.fill();
+  }
+  c.restore();
+  c.strokeStyle = '#54628c';
+  c.lineWidth = 1.4;
+  rr(c, x + 10, y + 10, 84, 62, 8);
+  c.stroke();
+}
+
+function journalCard(c, g, scene, i) {
+  const x = 24 + (i % 4) * 312;
+  const y = 156 + Math.floor(i / 4) * 126;
+  box(c, x, y, 296, 112);
+  plateMiniature(c, scene, i, x, y);
+  text(c, `${i + 1}. ${scene.name}`, x + 106, y + 30, { size: 16.5, weight: 700, serif: true });
+  text(c, scene.place, x + 106, y + 50, { size: 11.5, color: DIM });
+  const stars = g.stars[i] ?? 0;
+  const starText = stars ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '☆☆☆ not yet stamped';
+  text(c, starText, x + 106, y + 72, { size: 14, weight: 800, color: GOLD });
+  const stamped = g.stamps.has(i);
+  text(c, stamped ? '✓ STAMPED' : 'awaiting a keen eye', x + 12, y + 94, {
+    size: 11.5,
+    weight: 800,
+    color: stamped ? GREEN : DIM,
+  });
+  text(c, '96 · 5/8/12', x + 284, y + 94, {
+    size: 10.5,
+    weight: 700,
+    color: DIM,
+    align: 'right',
+  });
+  for (let k = 0; k < 6; k++) {
+    dot(c, x + 134 + k * 13, y + 90, 4.5, scene.accents[k % scene.accents.length]);
+  }
 }
 
 function journalFrame(c, g) {
   hud(c, g);
-  c.textAlign = 'left'; c.fillStyle = GOLD; c.font = font(30, 800);
-  c.fillText('The Spotter’s Journal', 24, 112);
-  c.fillStyle = DIM; c.font = sans(13.5, 600);
-  c.fillText(`Score ${g.score.toLocaleString()} · plates stamped ${g.stamps.size}/12 · total finds ${g.totalFound} · best streak ${g.bestStreak} · press J or click to return`, 24, 136);
-  // 12 plate cards
-  SCENES.forEach((s, i) => {
-    const x = 24 + (i % 4) * 312, y = 156 + Math.floor(i / 4) * 126;
-    box(c, x, y, 296, 112);
-    // miniature of the plate itself: sky, hills, sun and its own elements
-    c.save(); rr(c, x + 10, y + 10, 84, 62, 8); c.clip();
-    const tg = c.createLinearGradient(0, y + 10, 0, y + 72);
-    tg.addColorStop(0, s.sky[0]); tg.addColorStop(0.65, s.sky[1]); tg.addColorStop(1, s.ground);
-    c.fillStyle = tg; c.fillRect(x + 10, y + 10, 84, 62);
-    c.fillStyle = 'rgba(255,240,200,.9)'; c.beginPath(); c.arc(x + 78, y + 26, 9, 0, 7); c.fill();
-    for (const [col, base, amp] of [[s.far, 46, 6], [s.near, 58, 5]]) {
-      c.fillStyle = col; c.beginPath(); c.moveTo(x + 10, y + 72);
-      for (let px = 0; px <= 84; px += 12) c.lineTo(x + 10 + px, y + base + Math.sin(px / 17 + base) * amp);
-      c.lineTo(x + 94, y + 72); c.closePath(); c.fill();
-    }
-    if (s.water) { c.fillStyle = 'rgba(40,110,160,.55)'; c.fillRect(x + 10, y + 60, 84, 12); }
-    const tr = mulberry(900 + i * 77);
-    for (let k = 0; k < 24; k++) {
-      drawEl(c, {
-        type: s.pool[k % s.pool.length],
-        x: x + 15 + (k % 6) * 14 + tr() * 4, y: y + 20 + Math.floor(k / 6) * 14 + tr() * 3,
-        s: 0.30 + tr() * 0.12, flip: tr() < 0.5 ? -1 : 1,
-        color: s.accents[k % s.accents.length],
-      });
-    }
-    for (let k = 0; k < 6; k++) {
-      c.fillStyle = s.accents[k % s.accents.length];
-      c.beginPath(); c.moveTo(x + 14 + k * 14, y + 12); c.lineTo(x + 24 + k * 14, y + 12); c.lineTo(x + 19 + k * 14, y + 20); c.closePath(); c.fill();
-    }
-    c.restore();
-    c.strokeStyle = '#54628c'; c.lineWidth = 1.4; rr(c, x + 10, y + 10, 84, 62, 8); c.stroke();
-    c.textAlign = 'left'; c.fillStyle = INK; c.font = font(16.5, 700);
-    c.fillText(`${i + 1}. ${s.name}`, x + 106, y + 30);
-    c.fillStyle = DIM; c.font = sans(11.5, 600); c.fillText(s.place, x + 106, y + 50);
-    const st = g.stars[i] ?? 0;
-    c.fillStyle = GOLD; c.font = sans(14, 800);
-    c.fillText(st ? '★'.repeat(st) + '☆'.repeat(3 - st) : '☆☆☆ not yet stamped', x + 106, y + 72);
-    c.fillStyle = g.stamps.has(i) ? GREEN : DIM; c.font = sans(11.5, 800);
-    c.fillText(g.stamps.has(i) ? '✓ STAMPED' : 'awaiting a keen eye', x + 12, y + 94);
-    c.textAlign = 'right'; c.fillStyle = DIM; c.font = sans(10.5, 700);
-    c.fillText('96 · 5/8/12', x + 284, y + 94); c.textAlign = 'left';
-    for (let k = 0; k < 6; k++) {
-      c.fillStyle = s.accents[k % s.accents.length];
-      c.beginPath(); c.arc(x + 134 + k * 13, y + 90, 4.5, 0, 7); c.fill();
-    }
-
-  });
-  // achievements + rivals row
+  text(c, 'The Spotter’s Journal', 24, 112, { size: 30, weight: 800, color: GOLD, serif: true });
+  text(
+    c,
+    `Score ${g.score.toLocaleString()} · plates stamped ${g.stamps.size}/12 · total finds ${g.totalFound} · best streak ${g.bestStreak} · press J or click to return`,
+    24,
+    136,
+    { size: 13.5, color: DIM },
+  );
+  SCENES.forEach((scene, i) => journalCard(c, g, scene, i));
   const y = 156 + 3 * 126 + 6;
-  box(c, 24, y, 800, 206, 'ACHIEVEMENTS');
+  panel(c, 24, y, 800, 206, 'ACHIEVEMENTS');
   ACHIEVEMENTS.forEach((a, i) => {
-    const x = 40 + (i % 4) * 198, yy = y + 44 + Math.floor(i / 4) * 40;
+    const x = 40 + (i % 4) * 198;
+    const rowY = y + 44 + Math.floor(i / 4) * 40;
     const got = g.achievements.has(a.id);
-    c.fillStyle = got ? GREEN : DIM; c.font = sans(13, 900); c.textAlign = 'left';
-    c.fillText(`${got ? '✓' : '☆'} ${a.name}`, x, yy);
-    c.fillStyle = DIM; c.font = sans(10.5, 600); c.fillText(a.blurb, x, yy + 16);
+    text(c, `${got ? '✓' : '☆'} ${a.name}`, x, rowY, {
+      size: 13,
+      weight: 900,
+      color: got ? GREEN : DIM,
+    });
+    text(c, a.blurb, x, rowY + 16, { size: 10.5, color: DIM });
   });
   rivalsBox(c, g, 840, y, 416);
-  c.fillStyle = DIM; c.font = sans(12.5, 600); c.textAlign = 'left';
-  c.fillText(`Plates stamped ${g.stamps.size}/12 · stars earned ${Object.values(g.stars).reduce((a, b) => a + b, 0)}/36 · achievements ${g.achievements.size}/${ACHIEVEMENTS.length} · score ${g.score.toLocaleString()}`, 40, y + 132);
-  bar(c, 40, y + 146, 760, g.stamps.size / 12, GREEN);
-  c.fillStyle = '#d8cdb2'; c.font = sans(12.5, 600);
-  c.fillText('Remaining plates: Ember Caldera, Firefly Fen, Orchard Rows, Starless Deep — Expert pays 240 a find.', 40, y + 182);
-  c.fillStyle = GOLD; c.font = sans(13, 800); c.textAlign = 'left';
-  c.fillText('Next plate: press N · difficulty 1/2/3 · H hint during play', 24, 774);
+  const starTotal = Object.values(g.stars).reduce((sum, n) => sum + n, 0);
+  text(
+    c,
+    `Plates stamped ${g.stamps.size}/12 · stars earned ${starTotal}/36 · achievements ${g.achievements.size}/${ACHIEVEMENTS.length} · score ${g.score.toLocaleString()}`,
+    40,
+    y + 132,
+    { size: 12.5, color: DIM },
+  );
+  progressBar(c, 40, y + 146, 760, g.stamps.size / 12, GREEN);
+  text(
+    c,
+    'Remaining plates: Ember Caldera, Firefly Fen, Orchard Rows, Starless Deep — Expert pays 240 a find.',
+    40,
+    y + 182,
+    { size: 12.5, color: '#d8cdb2' },
+  );
+  text(c, 'Next plate: press N · difficulty 1/2/3 · H hint during play', 24, 774, {
+    size: 13,
+    weight: 800,
+    color: GOLD,
+  });
 }
 
-// Winner-playbook footer ticker: countable inventory on every frame.
+// Footer inventory ticker on every frame (Salt Clock / OLD LIGHT lesson:
+// countable volume in a still frame, never empty space).
 function ticker(c, g) {
-  c.fillStyle = '#141b30'; c.fillRect(0, 786, W, 14);
-  c.fillStyle = GOLD; c.font = sans(10.5, 800); c.textAlign = 'center';
-  c.fillText(`12 PLATES · 96 DETAILS PRINTED TWICE · 6 KINDS OF CHANGE · 4 MODES · 3 TIERS (5/8/12) · 8 ACHIEVEMENTS · 6 RIVAL SPOTTERS · ${g.stamps.size}/12 STAMPED · ${g.totalFound} TOTAL FINDS`, 640, 797);
+  c.fillStyle = '#141b30';
+  c.fillRect(0, 786, W, 14);
+  text(c, `${INVENTORY} · ${g.stamps.size}/12 STAMPED · ${g.totalFound} TOTAL FINDS`, 640, 797, {
+    size: 10.5,
+    weight: 800,
+    color: GOLD,
+    align: 'center',
+  });
 }
 
 export function render(c, g) {
-  c.fillStyle = '#0e1424'; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#0e1424';
+  c.fillRect(0, 0, W, H);
   if (g.screen === 'title') titleFrame(c, g);
   else if (g.screen === 'journal') journalFrame(c, g);
   else playFrame(c, g);
